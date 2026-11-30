@@ -1,2 +1,4 @@
 backend/node_modules/**
 frontend/node_modules/**
+runtime/bol-generator-local/backend/node_modules/**
+runtime/bol-generator-local/backend/node_modules/@pdf-lib/standard-fonts/es/all-encodings.compressed.json

@@ -27,6 +27,9 @@ const backendErrorKeys: Record<string, TranslationKey> = {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(() => {
+    // 可通过 ?lang=cn / ?lang=en 直接指定，便于分享和排查；默认英文
+    const fromQuery = new URLSearchParams(window.location.search).get("lang");
+    if (fromQuery === "cn" || fromQuery === "en") return fromQuery;
     try {
       return localStorage.getItem(STORAGE_KEY) === "cn" ? "cn" : "en";
     } catch {
