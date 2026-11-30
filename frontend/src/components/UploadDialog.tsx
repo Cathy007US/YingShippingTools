@@ -2,11 +2,12 @@ import { useRef, useState, type DragEvent } from "react";
 import Modal from "./Modal";
 import { extractPdf } from "../api";
 import { useI18n } from "../i18n";
+import type { ContainerCandidate } from "../types";
 
 type Props = {
   open: boolean;
   onClose: () => void;
-  onExtracted: (text: string, fileName: string) => void;
+  onExtracted: (text: string, fileName: string, containers: ContainerCandidate[]) => void;
 };
 
 export default function UploadDialog({ open, onClose, onExtracted }: Props) {
@@ -42,7 +43,7 @@ export default function UploadDialog({ open, onClose, onExtracted }: Props) {
     setError("");
     try {
       const result = await extractPdf(file);
-      onExtracted(result.text, file.name);
+      onExtracted(result.text, file.name, result.containers ?? []);
     } catch (err) {
       setError(err instanceof Error ? tError(err.message) : t("errorExtractGeneric"));
     } finally {
@@ -63,10 +64,10 @@ export default function UploadDialog({ open, onClose, onExtracted }: Props) {
         onDrop={handleDrop}
         onClick={() => inputRef.current?.click()}
         className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition ${
-          dragging ? "border-blue-500 bg-blue-50" : "border-slate-300 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/50"
+          dragging ? "border-brand bg-brand-light" : "border-slate-300 bg-slate-50 hover:border-brand hover:bg-brand-light/50"
         }`}
       >
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-2xl text-blue-600">
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-brand-light text-2xl text-brand">
           ↑
         </div>
         <p className="text-sm font-medium text-slate-700">{t("dropzone")}</p>
@@ -82,7 +83,7 @@ export default function UploadDialog({ open, onClose, onExtracted }: Props) {
 
       {file && (
         <div className="mt-4 flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
-          <span className="rounded bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-600">PDF</span>
+          <span className="rounded bg-brand-light px-2 py-1 text-xs font-semibold text-brand">PDF</span>
           <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{file.name}</span>
           <span className="text-xs text-slate-400">{(file.size / 1024).toFixed(0)} KB</span>
         </div>
@@ -103,7 +104,7 @@ export default function UploadDialog({ open, onClose, onExtracted }: Props) {
           type="button"
           onClick={handleSubmit}
           disabled={loading}
-          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
+          className="rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-brand-light"
         >
           {loading ? t("extracting") : t("uploadExtract")}
         </button>

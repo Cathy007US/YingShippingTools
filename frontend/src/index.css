@@ -2,10 +2,14 @@
 
 @theme {
   --font-sans: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-brand: #2563eb;
-  --color-brand-dark: #1d4ed8;
+  /* 配色取自 logo.jpg：蓝色圆环 #2A96CC、橙色飞鸟 #E88A30 */
+  --color-brand: #2a96cc;
+  --color-brand-dark: #1e7ca8;
+  --color-brand-light: #e8f4fb;
+  --color-accent: #e88a30;
+  --color-accent-dark: #c9721f;
   --color-surface: #ffffff;
-  --color-canvas: #f5f7fb;
+  --color-canvas: #f2f8fc;
 }
 
 html,

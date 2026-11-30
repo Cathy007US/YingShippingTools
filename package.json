@@ -1,13 +1,65 @@
 {
-  "name": "bol-generator",
+  "name": "ying-tools",
   "version": "1.0.0",
   "private": true,
-  "description": "物流 BOL 自动生成工具：从 PDF 提取信息，填充 BOL 模板并生成新 PDF",
+  "description": "Ying 公司工具集：物流 BOL 自动生成工具",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "./scripts/dev.sh",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
     "start": "node backend/dist/index.js",
     "package:local": "./scripts/package-local.sh",
-    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck"
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "electron:dev": "npm run build && node electron/prepare-app.cjs && electron .",
+    "electron:prepare": "npm run build && node electron/prepare-app.cjs",
+    "electron:pack": "npm run electron:prepare && electron-builder --dir",
+    "electron:win": "npm run electron:prepare && electron-builder --win",
+    "electron:mac": "npm run electron:prepare && electron-builder --mac"
+  },
+  "build": {
+    "appId": "com.yinginternational.tools",
+    "productName": "Ying Tools",
+    "directories": {
+      "output": "release",
+      "buildResources": "electron/build"
+    },
+    "files": [
+      "electron/main.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "electron/app",
+        "to": "app"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "electron/build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Ying Tools"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] }
+      ],
+      "icon": "electron/build/icon.png",
+      "category": "public.app-category.business"
+    },
+    "dmg": {
+      "title": "Ying Tools"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
   }
 }

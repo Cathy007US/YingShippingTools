@@ -1,4 +1,29 @@
+# 依赖
+node_modules/**
 backend/node_modules/**
 frontend/node_modules/**
+electron/app/backend/node_modules/
+electron/app/frontend/node_modules/
 runtime/bol-generator-local/backend/node_modules/**
-runtime/bol-generator-local/backend/node_modules/@pdf-lib/standard-fonts/es/all-encodings.compressed.json
+
+# Electron 打包中间产物（最终交付的 dist-electron/ 保留）
+electron/app/
+release/
+release-v2/
+release-v3/
+
+# 工具与临时文件
+.workbuddy/
+*.log
+*.tmp-logins.json
+*.e2e-logins.json
+*.verify*-logins.json
+dist-electron/win-unpacked/resources/app/backend/node_modules/**
+dist-electron-1800/win-unpacked/resources/app/backend/node_modules/**
+backend/dist/**
+dist-electron/**
+dist-electron-1800/**
+frontend/dist/**
+runtime/bol-generator-local/backend/dist
+runtime/bol-generator-local/frontend/dist
+README.md

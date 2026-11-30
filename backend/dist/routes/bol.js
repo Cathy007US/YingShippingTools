@@ -36,6 +36,7 @@ router.post("/extract", handleUpload, async (req, res) => {
         res.json({
             text: result.text,
             fields: result.fields,
+            containers: result.fields.containers,
             pageCount: result.pageCount,
             fileName: req.file.originalname,
         });

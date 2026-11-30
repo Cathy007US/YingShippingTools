@@ -18,6 +18,17 @@ export async function extractPdf(file: File): Promise<ExtractResponse> {
   return (await response.json()) as ExtractResponse;
 }
 
+/** 登录（账号密码均为 admin），成功返回用户名 */
+export async function login(username: string, password: string): Promise<{ user: string }> {
+  const response = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return (await response.json()) as { user: string };
+}
+
 /** 根据 textarea 内容生成 BOL PDF（返回 Blob，供预览与下载共用） */
 export async function generateBol(content: string): Promise<Blob> {
   const body: GenerateRequest = { content };

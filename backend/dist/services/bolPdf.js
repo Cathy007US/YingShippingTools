@@ -16,16 +16,56 @@ const emptyFields = () => ({
     address: "",
 });
 /**
+ * 把标签映射为内部字段名。支持：
+ * - 模板标题与 PDF 标题不同时：DESCRIPTION(TYPE):、SHIP FROM(SHIPPER):
+ * - 同名时直接用模板标题：Date:、Container No.:、B/L #:、QTY:
+ * - 历史写法：DATE:、TYPE:、SHIPPER:、Container: 等
+ * 括号内、括号外的名称任一命中即可。
+ */
+function labelToField(label) {
+    const raw = label.replace(/\s+/g, " ").trim().toLowerCase();
+    const names = [raw];
+    const paren = raw.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+    if (paren) {
+        names.push(paren[1].trim(), paren[2].trim());
+    }
+    for (const name of names) {
+        const key = name.replace(/[.#]/g, "").trim();
+        if (/^(date|bol date|日期|date of issue)$/.test(key))
+            return "date";
+        if (/^container/.test(key))
+            return "container";
+        if (/^b\/l|^bl /.test(key) || key === "bl")
+            return "bL";
+        if (/^description|^type$/.test(key))
+            return "type";
+        if (/^weight|^weight\/gw/.test(key))
+            return "weight";
+        if (/^ship\s*from|^shipper/.test(key))
+            return "shipper";
+        if (/^ship\s*to\s*address|^address$/.test(key))
+            return "address";
+        if (/^ship\s*to|^consignee/.test(key))
+            return "consignee";
+        if (/^qty|^quantity/.test(key))
+            return "qty";
+    }
+    return null;
+}
+/**
  * 解析 textarea 文本。同时兼容换行分隔和 "Container:xxx,B/L:yyy" 逗号分隔格式。
  * 只会在 KEY: 之前切分，因此值内部的逗号（如 "CO.,LTD."）会被保留。
  */
 export function parseBolText(text) {
     const fields = emptyFields();
-    const keyPattern = /(?:^|[,\n;])\s*(DATE|BOL\s*DATE|日期|Container(?:No\.?|#)?|B\/L(?:No\.?|#)?|TYPE|WEIGHT|SHIPPER|CONSIGNEE|QTY|QUANTITY|SHIP\s*TO\s*ADDRESS)\s*:/gi;
-    const matches = [...text.matchAll(keyPattern)];
+    // 标签可以由字母/中文/空格/括号/斜杠/# 等组成，直到冒号；无法识别的标签会被跳过
+    const keyPattern = /(?:^|[,\n;])\s*([^\n:,;]{1,60}?)\s*:/g;
+    const matches = [...text.matchAll(keyPattern)].filter((match) => labelToField(match[1]) !== null);
     for (let i = 0; i < matches.length; i++) {
         const match = matches[i];
-        const key = match[1].replace(/\s+/g, " ").trim().toLowerCase();
+        const field = labelToField(match[1]);
+        if (!field)
+            continue;
         const start = (match.index ?? 0) + match[0].length;
         const end = i + 1 < matches.length ? matches[i + 1].index ?? text.length : text.length;
         const value = text
@@ -33,24 +73,7 @@ export function parseBolText(text) {
             .trim()
             .replace(/[,;\n]+$/, "")
             .trim();
-        if (/^date|^bol date|^日期/.test(key))
-            fields.date = value;
-        else if (/^container/.test(key))
-            fields.container = value;
-        else if (/^b\/l/.test(key))
-            fields.bL = value;
-        else if (/^type/.test(key))
-            fields.type = value;
-        else if (/^weight/.test(key))
-            fields.weight = value;
-        else if (/^shipper/.test(key))
-            fields.shipper = value;
-        else if (/^consignee/.test(key))
-            fields.consignee = value;
-        else if (/^qty|^quantity/.test(key))
-            fields.qty = value;
-        else if (/^ship to address/.test(key))
-            fields.address = value;
+        fields[field] = value;
     }
     return fields;
 }
@@ -76,13 +99,13 @@ export async function generateBolPdf(text) {
         }
         page.drawText(value, { x, y, size: fontSize, font, color: ink });
     };
-    const drawWrapped = (value, x, y, lineHeight, size, maxWidth) => {
+    const drawWrapped = (value, x, y, lineHeight, size, maxWidth, font = regular) => {
         const words = value.split(/\s+/).filter(Boolean);
         const lines = [];
         let current = "";
         for (const word of words) {
             const candidate = current ? `${current} ${word}` : word;
-            if (current && regular.widthOfTextAtSize(candidate, size) > maxWidth) {
+            if (current && font.widthOfTextAtSize(candidate, size) > maxWidth) {
                 lines.push(current);
                 current = word;
             }
@@ -93,7 +116,7 @@ export async function generateBolPdf(text) {
         if (current)
             lines.push(current);
         lines.slice(0, 2).forEach((line, index) => {
-            page.drawText(line, { x, y: y - index * lineHeight, size, font: regular, color: ink });
+            page.drawText(line, { x, y: y - index * lineHeight, size, font, color: ink });
         });
     };
     // 左上角日期：默认当天，可通过 DATE 字段指定，格式固定 MM/DD/YYYY
@@ -104,14 +127,28 @@ export async function generateBolPdf(text) {
     cover(38, 660, 235, 36);
     drawWrapped(`Address: ${fields.shipper || "-"}`, 42, 683, 13, 12, 225);
     // SHIP TO ← CONSIGNEE
-    cover(28, 590, 285, 34);
-    drawFitted(`Company: ${fields.consignee || "-"}`, 32, 613, 14, 275);
-    if (fields.address) {
-        drawFitted(`Address: ${fields.address}`, 32, 599, 12, 275, regular);
+    // CONSIGNEE 含 INC / INCORPORATED 时按公司处理：Company 用 12pt 常规字体（与 SHIP FROM 的 Address 一致），
+    // Address 用 14pt 加粗并自动折行（最多两行），避免 drawFitted 为塞进一行而把字号压小。
+    // 否则合并为一行 Address，避免出现两个重复的 Address 标签。
+    cover(28, 582, 285, 42);
+    const consignee = fields.consignee || "-";
+    const isCompany = /\b(?:INC|INCORPORATED)\b/i.test(consignee);
+    if (isCompany) {
+        drawFitted(`Company: ${consignee}`, 32, 613, 12, 275, regular);
+        if (fields.address) {
+            drawWrapped(`Address: ${fields.address}`, 32, 599, 15, 14, 275, bold);
+        }
+    }
+    else {
+        const singleLine = fields.address && !consignee.includes(fields.address)
+            ? `${consignee}, ${fields.address}`
+            : consignee;
+        drawWrapped(`Address: ${singleLine}`, 32, 613, 15, 14, 275, bold);
     }
     // B/L # ← B/L
-    cover(405, 672, 190, 24);
-    drawFitted(fields.bL || "-", 407, 680, 17, 185);
+    // 模板右侧表格竖线在 x≈592.4，白矩形右边缘收到 591 以内，避免把竖线盖掉造成断线。
+    cover(405, 672, 186, 24);
+    drawFitted(fields.bL || "-", 407, 680, 17, 182);
     // Container # ← Container
     cover(455, 568, 136, 26);
     drawFitted(fields.container || "-", 456, 577, 18, 132);

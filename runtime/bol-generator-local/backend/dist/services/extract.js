@@ -85,60 +85,143 @@ function findBL(lines) {
     }
     return "";
 }
-function parseContainerRow(lines) {
+/** 地址行里需要丢弃的标签/噪音片段 */
+const ADDRESS_NOISE = /^(TEL|FAX|PHONE|EMAIL|ATTN|AMS|ISF|HOUSE\s+DOCUMENT|SERVICE\s+TYPE|CY\s*\/\s*CY|REF\.?)/i;
+/** 明显的单号（如 MLILMQD26091508、UMX-OI091718-092691）：字母开头且必须含数字，避免误伤纯字母城市名 */
+const REFERENCE_CODE = /^(?=^[A-Z0-9-]{6,}$)[A-Z]{2,}[A-Z0-9-]*\d[A-Z0-9-]*$/;
+const ZIP_CODE = /\b\d{5}(?:-\d{4})?\b/;
+/** 清洗一行 tokens：去 TEL/FAX/单号等噪音，返回可读片段 */
+function cleanAddressTokens(tokens) {
+    const kept = [];
+    for (const raw of tokens) {
+        // 去掉行首冒号或 `Company:` / `Address:` 前缀，保留其后的实际内容
+        let token = raw.trim().replace(/^:\s*/, "").trim();
+        const prefix = token.match(/^(COMPANY|ADDRESS|NAME)\s*:\s*/i);
+        if (prefix)
+            token = token.slice(prefix[0].length).trim();
+        if (!token || ADDRESS_NOISE.test(token) || REFERENCE_CODE.test(token))
+            continue;
+        kept.push(token);
+    }
+    return kept;
+}
+/**
+ * 解析 CONSIGNEE 区块：公司名单独一行，地址取其后连续行直到 zipcode 结尾。
+ * 例：
+ *   CONSIGNEE
+ *   BODOR LASER, INC
+ *   : 1230 REMINGTON ROAD | TEL:
+ *   SCHAUMBURG | HOUSE DOCUMENT No. | SERVICE TYPE
+ *   SCHAUMBURG, | 60173 | UMX-OI091718-092691 | CY/CY
+ * → { company: "BODOR LASER, INC", address: "1230 REMINGTON ROAD, SCHAUMBURG, 60173" }
+ */
+function parseConsignee(lines, labelIndex) {
+    if (labelIndex < 0)
+        return { company: "", address: "" };
+    const start = labelIndex + 1;
+    const end = Math.min(start + 12, lines.length);
+    let company = "";
+    const parts = [];
+    for (let i = start; i < end; i++) {
+        const line = lines[i];
+        if (isBlankLine(line))
+            continue;
+        // 遇到下一个区块标题就停止
+        if (line.tokens.some((t) => /^(NOTIFY|CARRIER|SUB\s*B\/L|VESSEL|PORT\s|MARKING|BROKER|FREIGHT\s|TERMS)/i.test(t.trim()))) {
+            break;
+        }
+        const cleaned = cleanAddressTokens(line.tokens);
+        if (!cleaned.length)
+            continue;
+        const text = cleaned.join(" ").replace(/\s+/g, " ").trim();
+        if (!company) {
+            company = text;
+            continue;
+        }
+        // 相邻行重复的城市名只保留一次（如 SCHAUMBURG 出现在两行）
+        const last = parts[parts.length - 1]?.replace(/[.,\s]+$/g, "").toLowerCase();
+        const first = text.split(/[,\s]+/)[0]?.toLowerCase();
+        const segment = last && first === last ? text.replace(new RegExp(`^${first}[,\\s]*`, "i"), "") : text;
+        if (segment.trim())
+            parts.push(segment.trim());
+        if (ZIP_CODE.test(text))
+            break;
+    }
+    const address = parts
+        .join(", ")
+        .replace(/,\s*,/g, ",")
+        .replace(/\s+,/g, ",")
+        .trim();
+    return { company, address };
+}
+/**
+ * 提取 PDF 中所有 Container/TYPE 行。同一柜号可能在多页/多张表中重复出现，按柜号去重。
+ */
+function parseContainerRows(lines) {
+    const candidates = [];
+    const seen = new Set();
     for (const line of lines) {
         const tokens = line.tokens;
         const idx = tokens.findIndex((t) => /^[A-Z]{4}\d{7}$/.test(t));
         if (idx < 0)
             continue;
         const container = tokens[idx];
+        if (seen.has(container))
+            continue;
+        seen.add(container);
         const type = (tokens[idx + 1] ?? "").replace(/'\s+/g, "'").trim();
-        const piece = tokens
-            .slice(idx + 2)
-            .find((t) => /^\d{1,4}$/.test(t));
-        const weight = tokens
+        const piece = tokens.slice(idx + 2).find((t) => /^\d{1,4}$/.test(t));
+        const rawWeight = tokens
             .slice(idx + 2)
             .find((t) => /^[\d,]+(?:\.\d{1,2})?$/.test(t) && t !== piece);
-        return {
+        const weightNumber = Number((rawWeight ?? "").replace(/,/g, ""));
+        const weight = Number.isFinite(weightNumber) && weightNumber > 0
+            ? `${Math.round(weightNumber)} KGS`
+            : rawWeight ?? "";
+        candidates.push({
             container,
             type,
             piece: piece ?? "",
-            weight: weight ?? "",
+            weight,
             raw: lineText(line),
-        };
+        });
     }
-    return { container: "", type: "", piece: "", weight: "", raw: "" };
+    return candidates;
 }
 /** 从 PDF 行数据中抽取业务字段 */
 export function parseFields(lines) {
     const shipperIndex = findLine(lines, /^SHIPPER$/i);
     const consigneeIndex = findLine(lines, /^CONSIGNEE$/i);
-    const row = parseContainerRow(lines);
-    const weightNumber = Number(row.weight.replace(/,/g, ""));
-    const weight = Number.isFinite(weightNumber) && weightNumber > 0
-        ? `${Math.round(weightNumber)} KGS`
-        : row.weight;
+    const consignee = parseConsignee(lines, consigneeIndex);
+    const containers = parseContainerRows(lines);
+    const row = containers[0] ?? { container: "", type: "", piece: "", weight: "", raw: "" };
     return {
         date: todayUsDate(),
         container: row.container,
         bL: findBL(lines),
         type: row.type,
-        weight,
+        weight: row.weight,
         shipper: nextValueLine(lines, shipperIndex),
-        consignee: nextValueLine(lines, consigneeIndex),
+        consignee: consignee.company,
+        address: consignee.address,
         qty: row.piece ? `${row.piece} Packages` : "",
+        containers,
     };
 }
-/** 生成 textarea 里的可编辑文本 */
+/**
+ * 生成 textarea 里的可编辑文本。
+ * 标签一律用 BOL 模板标题；仅当提取 PDF 的标题与模板标题不同时，才用 `模板标题(PDF标题)` 说明。
+ */
 export function toTextareaText(fields) {
     return [
-        `DATE:${fields.date}`,
-        `Container:${fields.container}`,
-        `B/L:${fields.bL}`,
-        `TYPE:${fields.type}`,
-        `WEIGHT:${fields.weight}`,
-        `SHIPPER:${fields.shipper}`,
-        `CONSIGNEE:${fields.consignee}`,
+        `Date:${fields.date}`,
+        `Container No.:${fields.container}`,
+        `B/L #:${fields.bL}`,
+        `DESCRIPTION(TYPE):${fields.type}`,
+        `WEIGHT/GW (KGS):${fields.weight}`,
+        `SHIP FROM(SHIPPER):${fields.shipper}`,
+        `SHIP TO(CONSIGNEE):${fields.consignee}`,
+        `SHIP TO ADDRESS:${fields.address}`,
         `QTY:${fields.qty}`,
     ].join("\n");
 }

@@ -3,21 +3,22 @@ import Layout from "../components/Layout";
 import UploadDialog from "../components/UploadDialog";
 import EditorDialog from "../components/EditorDialog";
 import PreviewDialog from "../components/PreviewDialog";
-import { todayUsDate } from "../date";
+import { readDateInput, todayUsDate } from "../date";
 import { useI18n } from "../i18n";
-import type { Language } from "../i18n/translations";
+import type { ContainerCandidate } from "../types";
 
-const EMPTY_TEXT = `DATE:${todayUsDate()}
-Container:
-B/L:
-TYPE:
-WEIGHT:
-SHIPPER:
-CONSIGNEE:
+const EMPTY_TEXT = `Date:${todayUsDate()}
+Container No.:
+B/L #:
+DESCRIPTION(TYPE):
+WEIGHT/GW (KGS):
+SHIP FROM(SHIPPER):
+SHIP TO(CONSIGNEE):
+SHIP TO ADDRESS:
 QTY:`;
 
 export default function BolPage() {
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -26,6 +27,7 @@ export default function BolPage() {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [fileName, setFileName] = useState("BOL.pdf");
   const [error, setError] = useState("");
+  const [containers, setContainers] = useState<ContainerCandidate[]>([]);
 
   useEffect(() => {
     return () => {
@@ -33,9 +35,14 @@ export default function BolPage() {
     };
   }, [pdfUrl]);
 
-  const handleExtracted = (extractedText: string, name: string) => {
+  const handleExtracted = (
+    extractedText: string,
+    name: string,
+    extractedContainers: ContainerCandidate[]
+  ) => {
     setText(extractedText);
     setSourceName(name);
+    setContainers(extractedContainers);
     setUploadOpen(false);
     setEditorOpen(true);
     setError("");
@@ -44,8 +51,13 @@ export default function BolPage() {
   const handleImported = (blob: Blob) => {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     setPdfUrl(URL.createObjectURL(blob));
-    const container = text.match(/Container\s*:\s*([^\n,]+)/i)?.[1]?.trim() ?? "generated";
-    setFileName(`BOL_${container.replace(/[^A-Za-z0-9_-]/g, "") || "generated"}.pdf`);
+    // 文件名格式：BOL_箱号_日期.pdf，日期用 YYYYMMDD（日期选择器值为 YYYY-MM-DD）
+    const container =
+      text.match(/(?:^|[\n,;])[ \t]*Container(?:[ \t]*No\.?|[ \t]*#)?(?:[ \t]*\([^)]*\))?[ \t]*:[ \t]*([^\n,;:]+)/i)?.[1]
+        ?.trim()
+        .replace(/[^A-Za-z0-9_-]/g, "") || "generated";
+    const date = readDateInput(text).replace(/-/g, "") || "generated";
+    setFileName(`BOL_${container}_${date}.pdf`);
   };
 
   const sidebar = (
@@ -56,10 +68,10 @@ export default function BolPage() {
       <button
         type="button"
         onClick={() => setUploadOpen(true)}
-        className="mb-3 w-full rounded-xl bg-blue-600 px-4 py-3 text-left text-sm font-medium text-white shadow-sm transition hover:bg-blue-700"
+        className="mb-3 w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-medium text-white shadow-sm transition hover:bg-brand-dark"
       >
         {t("oneClick")}
-        <span className="mt-1 block text-xs font-normal text-blue-100">{t("oneClickDesc")}</span>
+        <span className="mt-1 block text-xs font-normal text-white/80">{t("oneClickDesc")}</span>
       </button>
       <button
         type="button"
@@ -67,7 +79,7 @@ export default function BolPage() {
           setText(EMPTY_TEXT);
           setEditorOpen(true);
         }}
-        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50"
+        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:border-brand-light hover:bg-brand-light"
       >
         {t("manual")}
         <span className="mt-1 block text-xs font-normal text-slate-400">{t("manualDesc")}</span>
@@ -80,34 +92,13 @@ export default function BolPage() {
 
   const actions = (
     <>
-      <div
-        className="mr-1 flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5"
-        role="group"
-        aria-label="Language"
-      >
-        {(["cn", "en"] as Language[]).map((code) => (
-          <button
-            key={code}
-            type="button"
-            onClick={() => setLang(code)}
-            aria-pressed={lang === code}
-            className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
-              lang === code
-                ? "bg-blue-600 text-white shadow-sm"
-                : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-            }`}
-          >
-            {code.toUpperCase()}
-          </button>
-        ))}
-      </div>
       <button
         type="button"
         disabled={!pdfUrl}
         onClick={() => setPreviewOpen(true)}
         className={`rounded-lg px-5 py-2.5 text-sm font-medium shadow-sm transition ${
           pdfUrl
-            ? "bg-blue-600 text-white hover:bg-blue-700"
+            ? "bg-brand text-white hover:bg-brand-dark"
             : "cursor-not-allowed bg-slate-200 text-slate-400 shadow-none"
         }`}
       >
@@ -178,7 +169,7 @@ export default function BolPage() {
             { number: "03", title: t("step3Title"), desc: t("step3Desc") },
           ].map((step) => (
             <div key={step.number} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-              <span className="text-xs font-bold text-blue-500">{step.number}</span>
+              <span className="text-xs font-bold text-brand">{step.number}</span>
               <p className="mt-2 text-sm font-medium text-slate-700">{step.title}</p>
               <p className="mt-1 text-xs leading-5 text-slate-400">{step.desc}</p>
             </div>
@@ -194,6 +185,7 @@ export default function BolPage() {
       <EditorDialog
         open={editorOpen}
         text={text}
+        containers={containers}
         onTextChange={setText}
         onClose={() => setEditorOpen(false)}
         onImported={handleImported}

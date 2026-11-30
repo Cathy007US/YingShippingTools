@@ -15,26 +15,29 @@ export function toInputDate(value: string): string {
   return match ? `${match[3]}-${pad(Number(match[1]))}-${pad(Number(match[2]))}` : "";
 }
 
+const DATE_LABEL = "(?:DATE(?:\\s*\\(\\s*DATE\\s*\\))?|日期)";
+const DATE_LINE = `(^|[\\n,;])(\\s*)(${DATE_LABEL})(\\s*:\\s*)([^\\n,;]*)`;
+
 /** 从 textarea 文本中读取 DATE 字段，缺失时取当天 */
 export function readDateInput(text: string): string {
-  const match = text.match(/(?:^|[\n,;])\s*(?:DATE|日期)\s*:\s*([^\n,;]+)/i);
+  const match = text.match(new RegExp(`(?:^|[\\n,;])\\s*${DATE_LABEL}\\s*:\\s*([^\\n,;]+)`, "i"));
   if (!match) return toInputDate(todayUsDate());
   return toInputDate(match[1].trim()) || toInputDate(todayUsDate());
 }
 
-/** 把日期选择器的值写回 textarea，保留其余内容 */
+/** 把日期选择器的值写回 textarea，保留其余内容（保留原有标签写法） */
 export function writeDateInput(text: string, inputDate: string): string {
   const valueParts = inputDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!valueParts) return text;
   const value = `${valueParts[2]}/${valueParts[3]}/${valueParts[1]}`;
 
-  const linePattern = /(^|[\n,;])(\s*)(DATE|日期)(\s*:\s*)([^\n,;]*)/i;
+  const linePattern = new RegExp(DATE_LINE, "i");
   if (linePattern.test(text)) {
     return text.replace(
       linePattern,
-      (_whole, prefix: string, spaces: string, key: string, separator: string) =>
-        `${prefix}${spaces}${key}${separator}${value}`
+      (_whole, prefix: string, spaces: string, _key: string, separator: string) =>
+        `${prefix}${spaces}${_key}${separator}${value}`
     );
   }
-  return `${text.trimEnd()}\nDATE:${value}`;
+  return `${text.trimEnd()}\nDate:${value}`;
 }

@@ -39,7 +39,7 @@ export default function PreviewDialog({ open, url, fileName, onClose, onEdit }: 
           <a
             href={url ?? undefined}
             download={fileName}
-            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700"
+            className="rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-brand-dark"
           >
             {t("download")}
           </a>

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import bolRouter from "./routes/bol.js";
+import authRouter from "./routes/auth.js";
 const PORT = Number(process.env.PORT ?? 3004);
 const CORS_ORIGIN = process.env.CORS_ORIGIN ?? "http://localhost:5174";
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -17,6 +18,7 @@ app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", service: "bol-generator" });
 });
 app.use("/api/bol", bolRouter);
+app.use("/api/auth", authRouter);
 if (hasStatic) {
     // 生产/本地包模式：一个端口同时提供前端页面与 API
     app.use(express.static(STATIC_DIR));
