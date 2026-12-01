@@ -2,64 +2,13 @@
   "name": "ying-tools",
   "version": "1.0.0",
   "private": true,
-  "description": "Ying 公司工具集：物流 BOL 自动生成工具",
-  "main": "electron/main.cjs",
+  "description": "Ying International Transportation Web tools: shipping PDF extraction and BOL generation",
   "scripts": {
     "dev": "./scripts/dev.sh",
-    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "build": "node scripts/copy-template.cjs && npm --prefix backend run build && npm --prefix frontend run build && node scripts/copy-dist.cjs && node scripts/inline-dist.cjs",
     "start": "node backend/dist/index.js",
     "package:local": "./scripts/package-local.sh",
-    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
-    "electron:dev": "npm run build && node electron/prepare-app.cjs && electron .",
-    "electron:prepare": "npm run build && node electron/prepare-app.cjs",
-    "electron:pack": "npm run electron:prepare && electron-builder --dir",
-    "electron:win": "npm run electron:prepare && electron-builder --win",
-    "electron:mac": "npm run electron:prepare && electron-builder --mac"
-  },
-  "build": {
-    "appId": "com.yinginternational.tools",
-    "productName": "Ying Tools",
-    "directories": {
-      "output": "release",
-      "buildResources": "electron/build"
-    },
-    "files": [
-      "electron/main.cjs"
-    ],
-    "extraResources": [
-      {
-        "from": "electron/app",
-        "to": "app"
-      }
-    ],
-    "asar": true,
-    "win": {
-      "target": [
-        { "target": "nsis", "arch": ["x64"] }
-      ],
-      "icon": "electron/build/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Ying Tools"
-    },
-    "mac": {
-      "target": [
-        { "target": "dmg", "arch": ["x64", "arm64"] }
-      ],
-      "icon": "electron/build/icon.png",
-      "category": "public.app-category.business"
-    },
-    "dmg": {
-      "title": "Ying Tools"
-    }
-  },
-  "devDependencies": {
-    "electron": "^33.4.11",
-    "electron-builder": "^25.1.8"
+    "web:build": "npm run build && node scripts/build-web.cjs",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck"
   }
 }

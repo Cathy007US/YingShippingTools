@@ -24,6 +24,9 @@ backend/dist/**
 dist-electron/**
 dist-electron-1800/**
 frontend/dist/**
+/dist/
+dist-web/
+dist-web.zip
 runtime/bol-generator-local/backend/dist
 runtime/bol-generator-local/frontend/dist
 README.md

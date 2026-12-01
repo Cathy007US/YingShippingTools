@@ -68,7 +68,8 @@ YingShippingTools/
 ├── deploy/       # 部署说明
 ├── runtime/      # 构建产物目录（由脚本/构建命令生成）
 ├── samples/      # 示例源 PDF，可用于快速测试
-├── scripts/      # dev.sh 一键启动
+├── scripts/      # dev.sh 一键启动、build-web.cjs Web 打包
+├── dist-web/     # Web 部署包（由 npm run web:build 生成）
 ├── README.md     # 英文版（默认）
 └── README_zh.md  # 中文版
 ```
@@ -120,6 +121,8 @@ npm run typecheck
 npm run build
 ```
 
+`npm run build` 会在项目根目录生成一个**自包含的 `dist/index.html`**（约 5.4 MB）。它把 JS、CSS、图片、pdf.js worker 和 BOL 模板全部内联，双击（`file://`）即可离线使用完整流程：登录（`admin`/`admin`）、上传 PDF、提取字段、生成 BOL、预览和下载，无需后端或联网。通过 HTTP(S) 部署且存在后端时，同一个构建会自动改走服务器接口。
+
 构建后也可用单端口生产模式启动（前端静态文件由后端提供）：
 
 ```bash
@@ -137,37 +140,40 @@ PORT=5174 npm start
 
 ## 模板与字段位置
 
-默认模板为 `backend/templates/BOL_template.pdf`。如需换成自己的 BOL 模板，替换该文件即可；若版式与当前模板不同，需要调整 `backend/src/services/bolPdf.ts` 中的覆盖区域坐标（以 PDF 左下角为原点，单位 pt）。可通过环境变量 `BOL_TEMPLATE_PATH` 指定其他路径（相对 `backend/`）。
+默认模板为 `backend/templates/BOL_template.pdf`。如需换成自己的 BOL 模板，替换该文件即可；`npm run build` 会把它复制到 `frontend/src/assets/`，保证离线单文件版本同步。`BOL_TEMPLATE_PATH` 仍用于服务端模板路径。若版式与当前模板不同，需要同时调整 `backend/src/services/bolPdf.ts` 和 `frontend/src/services/bolPdfClient.ts` 中的覆盖区域坐标（以 PDF 左下角为原点，单位 pt）。
 
 当前模板使用 Helvetica 字体，适合英文/数字内容；中文内容建议先在 textarea 中转成英文或拼音后再导入。
 
-## 桌面应用（Electron）
+## Web 部署
 
-最新版 Windows 安装包位于 `dist-electron-1800/Ying Tools Setup 1.0.0.exe`，双击安装即可使用（无需安装 Node.js）。免安装版在 `dist-electron-1800/win-unpacked/`，运行其中的 `Ying Tools.exe` 即可。登录账号/密码均为 `admin`。
+当前分支是**纯 Web 版本**，Electron 框架、桌面打包及相关依赖已移除。
 
-注意：旧的 `dist-electron/` 目录是上一版安装包；最新版包含 1800px 内容区居中布局，请使用 `dist-electron-1800/`。macOS 安装包无法在 Windows 上交叉构建，需在 Mac 上按下方脚本生成。
-
-### 从源码自行构建
+在项目根目录执行：
 
 ```bash
-# 安装依赖（首次）
-npm install
-
-# Windows 安装包（在 Windows 上运行）
-npm run electron:win
-
-# macOS 安装包（必须在 macOS 上运行；electron-builder 不支持跨平台构建 Mac 包）
-chmod +x scripts/build-electron.sh
-./scripts/build-electron.sh mac
-# 或：npm run electron:mac
-
-# 开发模式启动桌面应用
-npm run electron:dev
+npm run web:build
 ```
 
-产物默认输出到 `release/` 目录。构建流程：先编译前后端 → `electron/prepare-app.cjs` 生成仅含生产依赖的最小资源目录 `electron/app/` → electron-builder 打包。主进程（`electron/main.cjs`）会启动内嵌的 Express 后端（复用 `backend/dist`），窗口加载本地服务，用户机器无需任何运行时环境。
+产物：
 
-登录记录保存在系统用户目录（`Windows: %APPDATA%/ying-tools/logins.json`、`macOS: ~/Library/Application Support/ying-tools/logins.json`），只保留最近 3 条。
+- `dist-web/`：可上传到服务器的目录
+- `dist-web.zip`：便于上传的压缩包
+
+包内包含构建后的前端（`frontend/dist`）、编译后的后端（`backend/dist`）、仅生产依赖、BOL 模板、启动脚本和简短说明，不含任何 Electron 代码。
+
+在服务器运行（需 Node.js 18+）：
+
+```bash
+# Linux / macOS
+cd dist-web
+PORT=5174 ./start.sh
+
+# Windows
+cd dist-web
+start.bat
+```
+
+访问 `http://<服务器IP>:5174`，账号/密码均为 `admin`。生产环境请把 `dist-web/backend/.env` 中的 `CORS_ORIGIN` 改成真实域名，需要 HTTPS 时可用 Nginx / Caddy 反向代理。登录记录写入 `dist-web/backend/data/logins.json`，只保留最近 3 条。
 
 ## 部署
 

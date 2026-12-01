@@ -1,22 +1,84 @@
-# 部署说明
+# Deployment
 
-## 一键本地包（推荐）
+English (default) | [简体中文](README_zh.md)
 
-在项目根目录执行：
+## Web server package (recommended)
+
+This branch is web-only. The Electron framework and desktop packaging have been removed.
+
+Build the deployable package from the project root:
 
 ```bash
-npm run package:local
+npm run web:build
 ```
 
-产物在 `runtime/bol-generator-local/`（目录）和 `runtime/bol-generator-local.zip`（压缩包）。
-解压后 macOS 双击 `start.command`，Windows 双击 `start.bat`，浏览器访问 `http://localhost:5174`。
+Output:
 
-## 手动构建
+- `dist-web/` — ready-to-upload directory
+- `dist-web.zip` — compressed package for the server
 
-1. 构建前端：`npm --prefix frontend run build`，产物在 `frontend/dist/`。
-2. 构建后端：`npm --prefix backend run build`，产物在 `backend/dist/`；需同时保留 `backend/templates/BOL_template.pdf`。
-3. 单端口启动：`PORT=5174 npm start`。后端会自动提供 `frontend/dist/` 静态页面，并把 `/api` 交给后端处理。
-4. 若单独部署前端，可将 `frontend/dist/` 静态托管，并把 `/api` 反向代理到后端服务（默认 3004）。
-5. 后端启动时可设置 `PORT`、`CORS_ORIGIN`、`BOL_TEMPLATE_PATH`，示例见 `backend/.env.example`。
+The package contains only:
 
-后端只依赖 CPU 与内存，无数据库、无外部存储；PDF 在请求内处理，不写入磁盘。
+- `frontend/dist` — built static site
+- `backend/dist` — compiled Express API
+- `backend/templates/BOL_template.pdf` — BOL template
+- `backend/node_modules` — production dependencies only
+- start scripts and short READMEs
+
+No Electron runtime, no `electron-builder`, no desktop installer.
+
+### Run on the server
+
+Requirements: Node.js 18+.
+
+Linux / macOS:
+
+```bash
+cd dist-web
+PORT=5174 ./start.sh
+```
+
+Windows:
+
+```bat
+cd dist-web
+start.bat
+```
+
+Open `http://<server-ip>:5174`. Login: `admin` / `admin`.
+
+### Configuration
+
+Edit `dist-web/backend/.env` or set environment variables before starting:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `5174` | Listening port |
+| `CORS_ORIGIN` | `http://localhost:5174` | Allowed browser origin; set to your real domain in production |
+| `BOL_TEMPLATE_PATH` | `templates/BOL_template.pdf` | Template path, relative to `backend/` |
+| `LOGIN_DB_PATH` | `data/logins.json` | Login records, relative to `backend/` |
+| `AUTH_USER` / `AUTH_PASSWORD` | `admin` / `admin` | Login credentials |
+
+For public access, put Nginx / Caddy in front for HTTPS and proxy `/` to this Node service. The backend already serves the frontend and `/api` on the same port.
+
+## Other build modes
+
+If you only want raw build outputs without the deploy package:
+
+```bash
+npm run build
+```
+
+- Frontend static site: `dist/` with `index.html` at the root (ready to upload)
+- Also kept in `frontend/dist/`
+- Backend: `backend/dist/` (keep `backend/templates/BOL_template.pdf`)
+
+Development mode:
+
+```bash
+./scripts/dev.sh
+# Frontend http://localhost:5174
+# Backend  http://localhost:3004
+```
+
+The app has no database, no external API and needs no internet access at runtime. PDFs are processed in memory.
