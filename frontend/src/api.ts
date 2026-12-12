@@ -1,6 +1,7 @@
 import type { ExtractResponse, GenerateRequest } from "./types";
 import { extractFromPdf } from "./services/extractClient";
 import { generateBolPdf } from "./services/bolPdfClient";
+import { fillDoPdfFromFile } from "./services/doPdfClient";
 
 let backendAvailable: boolean | null = null;
 
@@ -108,6 +109,21 @@ export async function generateBol(content: string): Promise<Blob> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  if (!response.ok) throw new Error(await readError(response));
+  return await response.blob();
+}
+
+/** 填入地址到 DO 的 FOR DELIVERY TO 空白框；file 为空时使用内置默认模板 */
+export async function generateDo(file: File | null, address: string): Promise<Blob> {
+  if (!(await hasBackend())) {
+    const bytes = await fillDoPdfFromFile(file, address);
+    return new Blob([bytes as BlobPart], { type: "application/pdf" });
+  }
+
+  const formData = new FormData();
+  if (file) formData.append("file", file);
+  formData.append("address", address);
+  const response = await fetch("/api/do/generate", { method: "POST", body: formData });
   if (!response.ok) throw new Error(await readError(response));
   return await response.blob();
 }

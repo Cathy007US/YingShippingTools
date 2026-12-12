@@ -2,6 +2,7 @@ import { useState } from "react";
 import AppShell, { type TabKey } from "./components/AppShell";
 import HomePage from "./pages/HomePage";
 import BolPage from "./pages/BolPage";
+import DoPage from "./pages/DoPage";
 import LoginPage from "./pages/LoginPage";
 
 const AUTH_KEY = "ying-auth-user";
@@ -41,7 +42,7 @@ export default function App() {
 
   return (
     <AppShell activeTab={tab} onTabChange={setTab} onLogout={handleLogout}>
-      {tab === "home" ? <HomePage /> : <BolPage />}
+      {tab === "home" ? <HomePage /> : tab === "bol" ? <BolPage /> : <DoPage />}
     </AppShell>
   );
 }

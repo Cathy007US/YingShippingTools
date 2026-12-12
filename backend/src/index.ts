@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import bolRouter from "./routes/bol.js";
+import doRouter from "./routes/do.js";
 import authRouter from "./routes/auth.js";
 
 const PORT = Number(process.env.PORT ?? 3004);
@@ -23,6 +24,7 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/bol", bolRouter);
+app.use("/api/do", doRouter);
 app.use("/api/auth", authRouter);
 
 if (hasStatic) {

@@ -1,4 +1,5 @@
 import Modal from "./Modal";
+import PdfPreview from "./PdfPreview";
 import { useI18n } from "../i18n";
 
 type Props = {
@@ -15,11 +16,9 @@ export default function PreviewDialog({ open, url, fileName, onClose, onEdit }: 
   return (
     <Modal open={open} title={t("previewTitle")} onClose={onClose} width="max-w-5xl">
       {url ? (
-        <iframe
-          src={url}
-          title={t("previewTitle")}
-          className="h-[65vh] w-full rounded-xl border border-slate-200 bg-slate-100"
-        />
+        <div className="max-h-[65vh] overflow-y-auto">
+          <PdfPreview url={url} />
+        </div>
       ) : (
         <div className="flex h-64 items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">
           {t("previewEmpty")}

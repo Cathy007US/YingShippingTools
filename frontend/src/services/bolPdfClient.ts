@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import templateUrl from "../assets/BOL_template.pdf?url";
 import { normalizeUsDate, todayUsDate } from "./dateClient";
+import { dataUriToBytes } from "./dataUri";
 
 export type BolFields = {
   date: string;
@@ -71,24 +72,23 @@ export function parseBolText(text: string): BolFields {
   return fields;
 }
 
-let templateBytesPromise: Promise<Uint8Array> | null = null;
+let templateBytes: Uint8Array | null = null;
 
-function loadTemplateBytes(): Promise<Uint8Array> {
-  if (!templateBytesPromise) {
-    // templateUrl 在构建时内联为 data URI，file:// 下也可读取
-    templateBytesPromise = fetch(templateUrl)
-      .then((response) => {
-        if (!response.ok) throw new Error(`读取 BOL 模板失败（${response.status}）`);
-        return response.arrayBuffer();
-      })
-      .then((buffer) => new Uint8Array(buffer));
+function loadTemplateBytes(): Uint8Array {
+  if (!templateBytes) {
+    // templateUrl 在构建时内联为 data URI；用 atob 解码，避免沙箱环境拦截 fetch
+    try {
+      templateBytes = dataUriToBytes(templateUrl);
+    } catch {
+      throw new Error("读取 BOL 模板失败");
+    }
   }
-  return templateBytesPromise;
+  return templateBytes;
 }
 
 export async function generateBolPdf(text: string): Promise<Uint8Array> {
   const fields = parseBolText(text);
-  const templateBytes = await loadTemplateBytes();
+  const templateBytes = loadTemplateBytes();
   const pdfDoc = await PDFDocument.load(templateBytes);
   const page = pdfDoc.getPage(0);
   const regular = await pdfDoc.embedFont(StandardFonts.Helvetica);

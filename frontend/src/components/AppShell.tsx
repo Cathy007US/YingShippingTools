@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "../i18n";
 import type { Language } from "../i18n/translations";
 
-export type TabKey = "home" | "bol";
+export type TabKey = "home" | "bol" | "do";
 
 type Props = {
   activeTab: TabKey;
@@ -11,9 +11,10 @@ type Props = {
   children: ReactNode;
 };
 
-const TABS: { key: TabKey; labelKey: "tabHome" | "tabBol"; icon: string }[] = [
+const TABS: { key: TabKey; labelKey: "tabHome" | "tabBol" | "tabDo"; icon: string }[] = [
   { key: "home", labelKey: "tabHome", icon: "⌂" },
   { key: "bol", labelKey: "tabBol", icon: "▤" },
+  { key: "do", labelKey: "tabDo", icon: "▧" },
 ];
 
 export default function AppShell({ activeTab, onTabChange, onLogout, children }: Props) {
@@ -27,7 +28,7 @@ export default function AppShell({ activeTab, onTabChange, onLogout, children }:
           <p className="mt-3 text-sm font-semibold leading-6 text-slate-800">{t("brandName")}</p>
         </div>
         <nav className="px-3 py-5" aria-label="Tools">
-          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Tools</p>
+          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">{t("sidebarTools")}</p>
           {TABS.map((tab) => {
             const active = activeTab === tab.key;
             return (

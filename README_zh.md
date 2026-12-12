@@ -12,6 +12,7 @@
 - **手动输入**：不上传文件，直接按 `字段名: 内容` 填写 BOL 信息。
 - **导入 BOL 信息**：点击后显示「导入中....」，成功后提示「完成」并关闭编辑框，右上角「预览」「下载」由灰色变为高亮。
 - **预览与下载**：PDF 在同一页面内预览；预览弹窗右下角可「重新编辑」或「下载」。
+- **生成DO**：把送货地址填入 DELIVERY ORDER 的 "FOR DELIVERY TO" 空白框。只输入地址即用内置默认模板（DONGSHENG ZHANG LCB）；若你的 PDF 不同可上传新文件。地址按三行显示（名字 / 地址 / 电话邮箱），PDF 其他内容保持不变。预览与下载方式和 BOL 相同。
 - **CN/EN 切换**：右上角可切换中英文界面，**默认英文**；选择会保存在本地。也可用 `?lang=cn` / `?lang=en` 直接指定语言。
 - **超大屏适配**：登录页与登录后内容区最大宽度 1800px 并居中显示。
 
@@ -67,7 +68,7 @@ YingShippingTools/
 ├── database/     # 本项目无需数据库，见目录内说明
 ├── deploy/       # 部署说明
 ├── runtime/      # 构建产物目录（由脚本/构建命令生成）
-├── samples/      # 示例源 PDF，可用于快速测试
+├── samples/      # 示例 PDF：arrival_notice_sample.pdf、do_sample.pdf（DO 模板）
 ├── scripts/      # dev.sh 一键启动、build-web.cjs Web 打包
 ├── dist-web/     # Web 部署包（由 npm run web:build 生成）
 ├── README.md     # 英文版（默认）
@@ -137,12 +138,17 @@ PORT=5174 npm start
 | GET | `/api/health` | 健康检查 |
 | POST | `/api/bol/extract` | multipart `file`：上传 PDF，返回 `{ text, fields, containers, pageCount, fileName }`；`containers` 为按柜号去重的 Container/TYPE 候选列表 |
 | POST | `/api/bol/generate` | JSON `{ content }`：返回生成的 BOL PDF 二进制流 |
+| POST | `/api/do/generate` | multipart `address`（必填）、可选 `file`：把地址填入 FOR DELIVERY TO 空白框并返回 DO PDF；不传 `file` 时使用内置默认 DO 模板 |
 
 ## 模板与字段位置
 
 默认模板为 `backend/templates/BOL_template.pdf`。如需换成自己的 BOL 模板，替换该文件即可；`npm run build` 会把它复制到 `frontend/src/assets/`，保证离线单文件版本同步。`BOL_TEMPLATE_PATH` 仍用于服务端模板路径。若版式与当前模板不同，需要同时调整 `backend/src/services/bolPdf.ts` 和 `frontend/src/services/bolPdfClient.ts` 中的覆盖区域坐标（以 PDF 左下角为原点，单位 pt）。
 
 当前模板使用 Helvetica 字体，适合英文/数字内容；中文内容建议先在 textarea 中转成英文或拼音后再导入。
+
+### DO 模板坐标
+
+DO 版式固定、内容不固定。以 Letter 页面（612 x 792 pt，左下原点）为基准："FOR DELIVERY TO" 黑底标题栏在 y 522-532；左侧空白框为 x 36-350 / y 442-522（分隔线 x=350，右侧为 ROUTE 栏）。地址从 x=42、y=509 开始写入，行距 14pt、11pt Helvetica、最多 5 行。`backend/src/services/doPdf.ts` 与 `frontend/src/services/doPdfClient.ts` 使用同一组坐标。默认模板为 `backend/templates/DO_template.pdf`（同时内联到 `frontend/src/assets/DO_template.pdf` 供离线单文件使用）；默认模板不同时请同时替换两个文件。
 
 ## Web 部署
 
