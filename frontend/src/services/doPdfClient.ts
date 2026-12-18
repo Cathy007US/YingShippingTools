@@ -19,15 +19,26 @@ function loadDefaultTemplate(): Uint8Array {
 
 /**
  * 地址格式：名字 / 地址 / 电话邮箱，三行分别换行显示。
- * 把中文/英文分号与顿号分隔的一行拆成多行，便于用户输入一行也能正确分行。
+ * 分号用于分隔地址"行"（如 名字;地址;电话），但同一行里用分号分隔的多个邮箱
+ * （如 Email: a@x.com; b@x.com）不应被拆成多行——否则第 6 行会超出上限被丢弃。
+ * 规则：split 出的相邻段若含 @，则用分号合并回同一行。
  */
 function normalizeAddress(address: string): string {
-  return address
-    .split(/\r?\n/)
-    .flatMap((line) => line.split(/[;；、]/))
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join("\n");
+  const lines: string[] = [];
+  for (const rawLine of address.split(/\r?\n/)) {
+    const parts = rawLine.split(/[;；、]/).map((s) => s.trim()).filter(Boolean);
+    let merged = "";
+    for (const part of parts) {
+      if (merged && (merged.includes("@") || part.includes("@"))) {
+        merged += "; " + part;
+      } else {
+        if (merged) lines.push(merged);
+        merged = part;
+      }
+    }
+    if (merged) lines.push(merged);
+  }
+  return lines.join("\n");
 }
 
 /**
@@ -53,14 +64,14 @@ const TEXT_X = 42;
 const TEXT_TOP = 509; // 第一行基线（距框顶约 12pt）
 const LINE_HEIGHT = 14;
 const FONT_SIZE = 11;
-const MAX_LINES = 4;
-const MIN_FONT_SIZE = 7;
+const MAX_LINES = 5;
+const MIN_FONT_SIZE = 3;
 
 type LaidOutLine = { text: string; size: number };
 
 /**
  * 严格按输入行显示：一行输入对应 PDF 里的一行，不再自动折行。
- * 单行过长时自动缩小该行字号（最低 7pt）以适配框宽；最多 MAX_LINES 行。
+ * 单行过长时自动缩小该行字号（最低 3pt）以适配框宽，确保电话+多个邮箱等长行完整显示；最多 MAX_LINES 行。
  */
 function layoutAddress(address: string, measure: (line: string, size: number) => number): LaidOutLine[] {
   const maxWidth = BOX.width - (TEXT_X - BOX.x) - 5;

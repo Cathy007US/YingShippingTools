@@ -43,7 +43,7 @@ export default function DoPage() {
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       setPdfUrl(URL.createObjectURL(blob));
       const base = file ? file.name.replace(/\.pdf$/i, "") : "default";
-      setFileName(`DO_${base}_with_address.pdf`);
+      setFileName(`DO_${base}.pdf`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("doErrorGenerate"));
     } finally {
@@ -97,35 +97,7 @@ export default function DoPage() {
         {t("doChooseFile")}
         <span className="mt-1 block text-xs font-normal text-white/80">{t("doChooseFileDesc")}</span>
       </button>
-      <p className="mb-3 px-1 text-xs leading-5 text-amber-600">{t("doDefaultHint")}</p>
-      {file && (
-        <button
-          type="button"
-          onClick={() => {
-            setFile(null);
-            if (inputRef.current) inputRef.current.value = "";
-          }}
-          className="mb-3 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-500 transition hover:border-brand hover:text-brand"
-        >
-          {t("doUseDefault")}
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={handleGenerate}
-        disabled={loading}
-        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:border-brand-light hover:bg-brand-light disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {loading ? t("doGenerating") : t("doGenerate")}
-        <span className="mt-1 block text-xs font-normal text-slate-400">{t("doGenerateDesc")}</span>
-      </button>
-      <div className="mt-6 border-t border-slate-100 pt-4 text-xs leading-6 text-slate-400">
-        <p className="font-bold text-slate-600">Default DELIVERY ORDER:</p>
-        <p>DONGSHENG ZHANG(LCB)</p>
-        <p>527 QUEEN CT</p>
-        <p>WESTBURY, NY 11590</p>
-        <p>9179128250</p>
-      </div>
+      <div className="rounded-lg bg-brand-light px-3 py-2.5 text-xs leading-5 text-brand">{t("doDefaultHint")}</div>
     </div>
   );
 
@@ -163,9 +135,9 @@ export default function DoPage() {
             <textarea
               value={address}
               onChange={(event) => setAddress(event.target.value)}
-              rows={4}
+              rows={5}
               placeholder={t("doAddressPlaceholder")}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm leading-7 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-light"
+              className="mt-1.5 w-full resize-none rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm leading-7 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand-light"
             />
           </label>
           <p className="mt-2 whitespace-pre-line text-xs text-slate-400">{t("doAddressHint")}</p>
